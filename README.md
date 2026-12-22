@@ -1,6 +1,7 @@
 # qfsplitstep
 
 [![CI](https://github.com/Alisama20/qfsplitstep/actions/workflows/ci.yml/badge.svg)](https://github.com/Alisama20/qfsplitstep/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/qfsplitstep)](https://pypi.org/project/qfsplitstep/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -20,7 +21,7 @@ It only needs NumPy and SciPy. The tests compare every solver with solutions kno
 ## Installation
 
 ```bash
-pip install git+https://github.com/Alisama20/qfsplitstep
+pip install qfsplitstep
 ```
 
 ## Quick start
@@ -137,7 +138,7 @@ See [CITATION.cff](CITATION.cff), or use "Cite this repository" on GitHub.
 
 ## Author
 
-**Ali-Salem A. Rabah**
+**A. S. Amari Rabah**
 
 Project began as part of the coursework for *Mathematical and Numerical Complements* — Master's Degree in Physics: Radiation, Nanotechnology, Particles and Astrophysics, University of Granada, Spain.
 

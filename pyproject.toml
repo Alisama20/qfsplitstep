@@ -8,7 +8,7 @@ description = "Split-step Fourier solver for the Schrödinger and Gross-Pitaevsk
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "Ali-Salem A. Rabah" }]
+authors = [{ name = "A. S. Amari Rabah" }]
 keywords = [
     "schrodinger-equation",
     "gross-pitaevskii",

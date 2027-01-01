@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from functools import cached_property
 
 import numpy as np
+import scipy.fft
 from numpy.typing import ArrayLike, NDArray
 
 __all__ = ["Grid"]
@@ -120,6 +121,20 @@ class Grid:
         if not np.isfinite(norm) or norm == 0:
             raise ValueError(f"cannot normalise a state of norm {norm}")
         return state / norm
+
+    def angular_momentum(self, psi: ArrayLike) -> float:
+        """Mean angular momentum of each particle about the z axis, in units of ``hbar``.
+
+        A state with a vortex in the centre, and nothing else, has one unit.
+        """
+        if self.ndim < 2:
+            raise ValueError("the angular momentum needs 2 or 3 axes")
+        state = self.normalize(psi)
+        x, y = self.coordinates[:2]
+        kx, ky = self.wavenumbers[:2]
+        turned = x * scipy.fft.ifft(ky * scipy.fft.fft(state, axis=1), axis=1)
+        turned -= y * scipy.fft.ifft(kx * scipy.fft.fft(state, axis=0), axis=0)
+        return float(np.vdot(state, turned).real * self.cell_volume)
 
     def check(self, psi: ArrayLike) -> NDArray[np.complex128]:
         """Return a complex copy of ``psi`` after checking its shape."""

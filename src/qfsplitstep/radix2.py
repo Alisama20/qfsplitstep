@@ -27,7 +27,8 @@ def _twiddles(n: int, inverse: bool) -> NDArray[np.complex128]:
     # One exponential per factor. Multiplying by the first root again and again
     # is the textbook form, but its rounding error grows with n.
     sign = 1 if inverse else -1
-    return np.exp(sign * 2j * np.pi * np.arange(n // 2) / n)
+    factors: NDArray[np.complex128] = np.exp(sign * 2j * np.pi * np.arange(n // 2) / n)
+    return factors
 
 
 def fft_recursive(x: ArrayLike, inverse: bool = False) -> NDArray[np.complex128]:

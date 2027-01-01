@@ -5,18 +5,18 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-<img align="right" width="300" alt="A wave packet crosses a double slit and interferes with itself" src="docs/images/double_slit.gif">
+The Schrödinger and Gross-Pitaevskii equations in 1D, 2D and 3D, with split-step Fourier methods:
 
-A small Python library that solves the Schrödinger and Gross-Pitaevskii equations in 1D, 2D and 3D.
-
-- **Evolution in time** with split-step Fourier methods of order 2 and 4, for static and time-dependent potentials.
-- **Ground states**, with or without interaction.
-- **Bound states** of any potential, without storing a matrix.
+- **Condensates that turn, and their vortices.** The state of lowest energy, its vortices one by one, and how they move. With real atoms in SI units, or in any others.
+- **Evolution in time** of order 2 and 4, in potentials that can change with time.
+- **Ground states** with or without interaction, and **bound states** of any potential without storing a matrix.
 - **Absorbing layers** for packets that leave the box.
 
-It only needs NumPy and SciPy. The tests compare every solver with solutions known in closed form. The theory is in the report, in [English](report-en.pdf) and [Spanish](report-es.pdf).
+![The same gas with four rotations, with 2, 5, 19 and 48 vortices](docs/images/rotating_gas.png)
 
-<br clear="right">
+*Density of the same condensate with four rotations, from 0.35 to 0.93 of the frequency of its trap. A superfluid cannot turn like a solid, and it makes holes instead: each one has one quantum of circulation around it, and together they form a lattice.* [`rotating_gas.py`](examples/rotating_gas.py)
+
+It only needs NumPy and SciPy. The theory of the method is in a [report](#report), in English and Spanish.
 
 ## Installation
 
@@ -24,7 +24,66 @@ It only needs NumPy and SciPy. The tests compare every solver with solutions kno
 pip install qfsplitstep
 ```
 
-## Quick start
+## A condensate of real atoms
+
+A hundred thousand atoms of rubidium in a trap of 8 Hz, that turn 7 times in a second:
+
+```python
+from qfsplitstep import evolve, find_vortices, ground_state, trapped_gas
+
+gas = trapped_gas("rubidium-87", 1e5, (8, 8, 5), rotation=7, disc="thick")
+result = ground_state(gas)  # some 3 seconds
+
+vortices = find_vortices(gas.grid, result.state)
+len(vortices)  # 19
+vortices.positions  # in metres
+gas.grid.angular_momentum(result.state)  # 9.66 times hbar for each atom
+```
+
+`trapped_gas` chooses the box and the grid. Rubidium 87, sodium 23 and metastable helium 4 are ready to use, and `Atom(mass, scattering_length)` is any other. With `disc="thick"` or `disc="thin"` the gas is solved in two dimensions, and without it in three.
+
+Then anything can happen to the gas. Here a laser pulls its centre for 0.1 s:
+
+```python
+import numpy as np
+
+x, y = gas.grid.coordinates
+laser = 1e-32 * np.exp(-(x**2 + y**2) / 5e-6**2)  # in joules
+pulled = gas.with_potential(gas.potential() - laser)
+
+steps = int(np.ceil(0.1 / pulled.longest_step))
+film = evolve(pulled, result.state, 0.1 / steps, steps)
+```
+
+## Against experiments and published results
+
+![Vortices of a lattice and how a wave moves them, and frequency of the wave against the rotation, measured and calculated](docs/images/lattice_waves.png)
+
+*A lattice of vortices can bend, like a soft solid, and then it swings once in a second or two. Left: how far each vortex of a gas of 2.3 million atoms goes in half a wave. Right: frequency of this wave in eleven gases.* [`lattice_waves.py`](benchmarks/lattice_waves.py)
+
+Coddington et al. made these gases of rubidium and measured these waves in 2003 [1]. The theory of that moment gave frequencies 1.5 to 3.6 times larger. Here the same laser pulls the same gas, and the vortices are followed one by one. The number of atoms comes from the distance between vortices that they give, and nothing is fitted:
+
+| | This package |
+|---|---|
+| Frequency of the wave in eleven gases, from 0.38 to 1.20 Hz | 7 % from the measured one on average, and 13 % in the worst case |
+| A second wave, measured once at 1.1 ± 0.1 Hz | 1.1 to 1.2 Hz in the five gases that turn like that one |
+
+Two more comparisons:
+
+| | Result |
+|---|---|
+| Lowest energies of a gas with six rotations, by Antoine, Levitt and Tang [2] | the same five digits in the six, in 3 seconds or less each |
+| Distance between vortices, measured at 11 places of three gases by Coddington et al. [3] | within 1.5 %, with one free radius for each gas that is 3 to 6 % from the calculated one |
+
+The scripts are in [`benchmarks/`](benchmarks).
+
+1. I. Coddington, P. Engels, V. Schweikhard and E. A. Cornell, *Observation of Tkachenko oscillations in rapidly rotating Bose-Einstein condensates*, [Phys. Rev. Lett. 91, 100402 (2003)](https://doi.org/10.1103/PhysRevLett.91.100402).
+2. X. Antoine, A. Levitt and Q. Tang, *Efficient spectral computation of the stationary states of rotating Bose-Einstein condensates by preconditioned nonlinear conjugate gradient methods*, [J. Comput. Phys. 343, 92 (2017)](https://doi.org/10.1016/j.jcp.2017.04.040).
+3. I. Coddington et al., *Experimental studies of equilibrium vortex properties in a Bose-condensed gas*, [Phys. Rev. A 70, 063607 (2004)](https://doi.org/10.1103/PhysRevA.70.063607).
+
+## Packets, barriers and wells
+
+<img align="right" width="300" alt="A wave packet crosses a double slit and interferes with itself" src="docs/images/double_slit.gif">
 
 A Gaussian packet hits a barrier as high as its mean energy:
 
@@ -51,17 +110,20 @@ well = Hamiltonian(Grid(512, 12.0), lambda x: (x**2 - 4) ** 2 / 4)
 energies, states = eigenstates(well, 6)
 ```
 
-A condensate in a two-dimensional trap:
+A condensate that turns, without units:
 
 ```python
-from qfsplitstep import ground_state
+def trap(x, y):
+    return (x**2 + y**2) / 2
 
-trap = Hamiltonian(Grid((128, 128), 24.0), lambda x, y: (x**2 + y**2) / 2, interaction=500.0)
-result = ground_state(trap)
-result.chemical_potential  # 12.678
+
+gas = Hamiltonian(Grid((128, 128), 24.0), trap, interaction=500.0, rotation=0.8)
+ground_state(gas).energy  # 6.0997
 ```
 
-Units are natural by default (`hbar = mass = 1`). Pass `mass` and `hbar` to use any others, SI included.
+Units are natural by default (`hbar = mass = 1`). Pass `mass` and `hbar` to use any others.
+
+<br clear="right">
 
 ## Examples
 
@@ -100,6 +162,10 @@ Each script in [`examples/`](examples) writes the figure shown here. They also n
 | Morse levels, with other `mass` and `hbar` | closed form | 1e-8 |
 | Bright soliton as ground state | $\mu = -g^2/8$ | 1e-9 |
 | Trapped condensate, strong interaction | Thomas-Fermi limit | 0.1 % |
+| Coherent state seen from axes that turn, orders 2 and 4 | closed form | measured order within 0.05 |
+| Centre of a gas that turns and interacts | the same as one particle (Kohn) | 1e-4 |
+| Places of three vortices | closed form | 1e-8 |
+| Bosons that cannot cross, in one dimension | energy of free fermions | 0.2 % |
 
 These are the tolerances of the test suite, which runs on Linux, macOS and Windows.
 
@@ -122,14 +188,15 @@ The kinetic term is diagonal in Fourier space and the potential in real space, s
 e^{-iH\,dt/\hbar} = e^{-iV\,dt/2\hbar}\; e^{-iT\,dt/\hbar}\; e^{-iV\,dt/2\hbar} + O(dt^3)
 ```
 
-Every factor has modulus one, so the norm is conserved for any `dt`. Order 4 chains three of these steps (Yoshida, 1990). Ground states minimise the energy with a preconditioned conjugate gradient, and bound states use LOBPCG from SciPy.
+Every factor has modulus one, so the norm is conserved for any `dt`. With a rotation the middle factor is three shears of the grid, and it is still exact. Order 4 chains three of these steps (Yoshida, 1990). Ground states minimise the energy with a preconditioned conjugate gradient, from several lattices of vortices if the gas turns. Bound states use LOBPCG from SciPy.
 
 [`docs/method.md`](docs/method.md) has the details, and how to choose the grid and the time step.
 
 ## Limitations
 
 - The box is periodic. Use an absorbing layer, or a box large enough for the packet not to reach the edge.
-- One particle, or one condensate in the mean-field approximation. There is no spin and no magnetic field.
+- One particle, or one condensate at zero temperature in the mean-field approximation. There is no spin.
+- With a rotation many states have almost the same energy, and the best one that it finds can still not be the lowest.
 - Grids are uniform and Cartesian. Potentials with steep walls need a fine grid.
 
 ## Contributing

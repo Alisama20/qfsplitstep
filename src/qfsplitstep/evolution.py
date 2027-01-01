@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
@@ -60,7 +61,8 @@ def evolve(
 
     Each step applies half of the potential, the whole kinetic term in Fourier
     space and the other half of the potential (Strang splitting). The norm is
-    conserved to rounding error for any ``dt``.
+    conserved to rounding error for any ``dt``. With a rotation, the kinetic
+    term and the rotation are done together and without any error.
 
     Parameters
     ----------
@@ -69,7 +71,8 @@ def evolve(
     psi
         Initial state. It is not normalised.
     dt
-        Time step. A negative value evolves backwards.
+        Time step. A negative value evolves backwards. With interaction it
+        should be below :attr:`Hamiltonian.longest_step`.
     steps
         Number of steps.
     order
@@ -94,6 +97,16 @@ def evolve(
     if interval < 1 or steps % interval:
         raise ValueError(f"save_every must divide the number of steps, got {interval} and {steps}")
 
+    fractions = _COMPOSITIONS[order]
+    longest = abs(dt) * max(map(abs, fractions))
+    if hamiltonian.interaction and longest > 1.001 * hamiltonian.longest_step:
+        warnings.warn(
+            "noise can grow with this time step and this interaction; "
+            f"use {hamiltonian.longest_step * abs(dt) / longest:.2g} or less",
+            stacklevel=2,
+        )
+    if abs(hamiltonian.rotation) * longest >= 1:
+        raise ValueError("the axes turn more than one radian in a step; use a smaller dt")
     grid, hbar = hamiltonian.grid, hamiltonian.hbar
     state = grid.check(psi)
     damping = None
@@ -105,43 +118,76 @@ def evolve(
             raise ValueError("an absorber cannot be used backwards in time")
         damping = np.exp(-rate * dt / (2 * hbar))
 
-    fractions = _COMPOSITIONS[order]
-    drift = {c: np.exp(-1j * hamiltonian.kinetic * c * dt / hbar) for c in set(fractions)}
+    drift = {c: _free_motion(hamiltonian, c * dt) for c in set(fractions)}
     static = not hamiltonian.time_dependent
-    kick = {
-        c: np.exp(-0.5j * hamiltonian.potential() * c * dt / hbar) for c in set(fractions) if static
-    }
+    kicks: dict[float, NDArray[np.complex128]] = {}
 
-    def half_kick(state: NDArray[np.complex128], c: float, t: float) -> None:
-        if static:
-            state *= kick[c]
+    def kick(state: NDArray[np.complex128], fraction: float, t: float) -> None:
+        """Apply the potential and the interaction for a fraction of the step."""
+        if not static:
+            state *= np.exp(-1j * hamiltonian.potential(t) * fraction * dt / hbar)
         else:
-            state *= np.exp(-0.5j * hamiltonian.potential(t) * c * dt / hbar)
+            if fraction not in kicks:
+                kicks[fraction] = np.exp(-1j * hamiltonian.potential() * fraction * dt / hbar)
+            state *= kicks[fraction]
         if hamiltonian.interaction:
             # |psi|^2 does not change during this substep, so the phase is exact.
-            phase = 0.5 * hamiltonian.interaction * c * dt / hbar
-            state *= np.exp(-1j * phase * np.abs(state) ** 2)
+            phase = hamiltonian.interaction * fraction * dt / hbar
+            state *= np.exp(-1j * phase * np.abs(state) ** (2 * hamiltonian.power))
 
     saved = steps // interval + 1
     times = start + dt * interval * np.arange(saved)
     states = np.empty((saved, *grid.shape), dtype=np.complex128)
     states[0] = state
+    # The second half of a kick and the first half of the next one are done together.
+    owed = 0.0
     for step in range(steps):
         t = start + step * dt
         if damping is not None:
             state *= damping
         for c in fractions:
-            half_kick(state, c, t)
-            state = scipy.fft.fftn(state, overwrite_x=True)
-            state *= drift[c]
-            state = scipy.fft.ifftn(state, overwrite_x=True)
+            kick(state, owed + c / 2, t)
+            for axes, factor in drift[c]:
+                state = scipy.fft.fftn(state, axes=axes, overwrite_x=True)
+                state *= factor
+                state = scipy.fft.ifftn(state, axes=axes, overwrite_x=True)
             t += c * dt
-            half_kick(state, c, t)
+            owed = c / 2
+        if damping is not None or (step + 1) % interval == 0:
+            kick(state, owed, t)
+            owed = 0.0
         if damping is not None:
             state *= damping
         if (step + 1) % interval == 0:
             states[(step + 1) // interval] = state
     return Evolution(times, states)
+
+
+def _free_motion(
+    hamiltonian: Hamiltonian, dt: float
+) -> list[tuple[tuple[int, ...], NDArray[np.complex128]]]:
+    """Factors that move a state without potential for a time ``dt``, and their axes.
+
+    A rotation is three shears, and each shear is a product in Fourier space
+    along one axis. The kinetic term fits in the same three products. They come
+    from the motion of a free particle seen from axes that turn an angle
+    ``turn``: the product of the three has to take its position and its velocity
+    to the right ones.
+    """
+    grid = hamiltonian.grid
+    if not hamiltonian.rotation:
+        every = tuple(range(grid.ndim))
+        return [(every, np.exp(-1j * hamiltonian.kinetic * dt / hamiltonian.hbar))]
+    turn = hamiltonian.rotation * dt
+    spread = hamiltonian.hbar * dt / hamiltonian.mass
+    x, y = grid.coordinates[:2]
+    kx, ky = grid.wavenumbers[:2]
+    along_x = np.exp(-1j * (spread / (1 + np.cos(turn)) * kx**2 / 2 + np.tan(turn / 2) * y * kx))
+    phase = spread * np.cos(turn) * ky**2 / 2 - np.sin(turn) * x * ky
+    if grid.ndim == 3:
+        phase = phase + spread * grid.wavenumbers[2] ** 2 / 2
+    along_y = np.exp(-1j * phase)
+    return [((0,), along_x), (tuple(range(1, grid.ndim)), along_y), ((0,), along_x)]
 
 
 def absorbing_layer(

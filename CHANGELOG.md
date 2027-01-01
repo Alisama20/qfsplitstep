@@ -2,11 +2,22 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0 a minor version can change the interface.
 
-## [Unreleased]
+## [0.3.0] - 2027-01-01
 
 ### Added
 
-- A time-dependent double-well example comparing the first excited state population with the Rabi prediction.
+- Gases that turn: `Hamiltonian(..., rotation=...)` in 2D and 3D, in `evolve` and in `ground_state` (#11).
+- `find_vortices`: places and signs of the vortices of a state.
+- `trapped_gas`, `Atom` and `ATOMS`: condensates of real atoms in SI units, with the grid that they need.
+- `power` in `Hamiltonian`: other powers of the density, for thick discs of gas and for bosons that cannot cross.
+- `Grid.angular_momentum`, `Hamiltonian.with_potential` and `Hamiltonian.longest_step`.
+- Three comparisons with published energies and measurements, in `benchmarks/`.
+- A time-dependent double-well example comparing the first excited state population with the Rabi prediction, by @ARTA-MA (#14).
+
+### Changed
+
+- `evolve` is about 1.5 times faster with interaction, because it joins the last part of each step with the first of the next one.
+- `evolve` warns if the time step is so long that noise can grow with the interaction.
 
 ## [0.2.0] - 2026-12-22
 

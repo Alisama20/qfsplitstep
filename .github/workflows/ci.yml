@@ -54,6 +54,19 @@ jobs:
       - run: uv sync --all-extras
       - run: for script in examples/*.py; do echo "$script"; uv run python "$script" || exit 1; done
 
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run python benchmarks/published_energies.py
+      - run: uv run python benchmarks/lattice_shape.py
+      # One of the eleven lattices. All of them take about ten minutes with eight cores.
+      - run: uv run python benchmarks/lattice_waves.py 9
+
   build:
     runs-on: ubuntu-latest
     steps:

@@ -61,3 +61,13 @@ def test_time_dependent_potential():
 def test_refuses_invalid_systems(arguments, error, message):
     with pytest.raises(error, match=message):
         Hamiltonian(Grid(16, 4.0), **arguments)
+
+
+def test_same_system_in_another_potential():
+    grid = Grid((16, 16), 8.0)
+    first = Hamiltonian(grid, 1.0, mass=2.0, hbar=0.5, interaction=3.0, power=2.0, rotation=0.1)
+    second = first.with_potential(lambda x, y, t: x * t, time_dependent=True)
+    for name in ("grid", "mass", "hbar", "interaction", "power", "rotation"):
+        assert getattr(first, name) == getattr(second, name)
+    np.testing.assert_allclose(second.potential(2.0)[:, 0], 2 * grid.coordinates[0][:, 0])
+    assert not first.time_dependent

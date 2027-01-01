@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "qfsplitstep"
-description = "Split-step Fourier solver for the Schrödinger and Gross-Pitaevskii equations in 1D, 2D and 3D"
+description = "Schrödinger and Gross-Pitaevskii equations in 1D, 2D and 3D: condensates that turn, vortices, wave packets and bound states"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -16,6 +16,8 @@ keywords = [
     "quantum-mechanics",
     "computational-physics",
     "bose-einstein-condensate",
+    "quantum-vortices",
+    "superfluidity",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -57,7 +59,7 @@ pattern = '\]\((?!https?://|#)'
 replacement = '](https://github.com/Alisama20/qfsplitstep/blob/v$HFPR_VERSION/'
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "examples", "CHANGELOG.md", "CITATION.cff"]
+include = ["src", "tests", "examples", "benchmarks", "CHANGELOG.md", "CITATION.cff"]
 
 [tool.pytest.ini_options]
 addopts = ["--strict-config", "--strict-markers", "--doctest-modules"]
@@ -96,3 +98,4 @@ convention = "numpy"
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D"]
 "examples/*" = ["D103"]
+"benchmarks/*" = ["D103"]

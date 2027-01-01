@@ -154,6 +154,7 @@ def draw(results):
 def main():
     chosen = [int(text) for text in sys.argv[1:]] or range(len(MEASURED))
     rows = MEASURED[list(chosen)]
+    os.environ.setdefault("OMP_NUM_THREADS", "1")  # one thread for each process
     with ProcessPoolExecutor(min(len(rows), (os.cpu_count() or 2) // 2)) as pool:
         results = list(pool.map(simulate, *rows[:, :3].T))
     print(

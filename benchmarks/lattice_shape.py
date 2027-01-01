@@ -7,6 +7,7 @@ radius has an error of up to 5 %, and the distances are divided by it. So there 
 for each gas, the radius, and the script also prints how much it has to change.
 """
 
+import os
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -46,6 +47,7 @@ def lattice(case):
 
 
 def main():
+    os.environ.setdefault("OMP_NUM_THREADS", "1")  # one thread for each process
     with ProcessPoolExecutor(len(MEASURED)) as pool:
         results = list(pool.map(lattice, MEASURED))
     for (number, turning), (far, apart, count, radius) in zip(MEASURED, results, strict=True):

@@ -24,6 +24,7 @@ def solve(turning):
 
 
 def main():
+    os.environ.setdefault("OMP_NUM_THREADS", "1")  # one thread for each process
     with ProcessPoolExecutor(min(len(PUBLISHED), os.cpu_count() or 1)) as pool:
         results = list(pool.map(solve, PUBLISHED))
     print("rotation  vortices  published  this package  seconds")
